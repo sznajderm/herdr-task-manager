@@ -1,0 +1,6 @@
+# Herdr writes its API types into every mod folder.
+*.d.ts
+jsconfig.json
+
+# Python writes these when it runs the tests.
+__pycache__/

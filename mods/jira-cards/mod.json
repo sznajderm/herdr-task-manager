@@ -1,0 +1,1 @@
+{ "place": "none", "title": "Jira cards", "overlay": { "kind": "dialog", "width": 1100, "height": 820 }, "palette": [{ "title": "Jira cards", "command": "mod.open", "args": { "name": "jira-cards" }, "words": "tickets jira pull requests staging" }] }
