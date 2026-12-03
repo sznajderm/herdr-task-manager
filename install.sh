@@ -1,6 +1,6 @@
 #!/bin/bash
-# Links the Jira cards mod and the tasks layout into the Herdr app's home
-# folder. Safe to run more than once: a link that is already right is left
+# Links the Jira cards mod, the tasks layout and the Dracula theme into the
+# Herdr app's home folder. Safe to run more than once: a link that is already right is left
 # alone. A real file in the way moves to <herdr home>/backup-<timestamp>/,
 # never into mods/, where Herdr would load it as a mod.
 #
@@ -40,12 +40,15 @@ link() {
   echo "linked   $dest"
 }
 
-mkdir -p "$app/mods" "$app/layouts"
+mkdir -p "$app/mods" "$app/layouts" "$app/themes"
 for path in "$repo"/mods/*; do
   link "$path" "$app/mods/$(basename "$path")" "$app/backup-$stamp/mods"
 done
 for path in "$repo"/layouts/*.json; do
   link "$path" "$app/layouts/$(basename "$path")" "$app/backup-$stamp/layouts"
+done
+for path in "$repo"/themes/*.json; do
+  link "$path" "$app/themes/$(basename "$path")" "$app/backup-$stamp/themes"
 done
 
 # Tools the mod calls.

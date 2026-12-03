@@ -18,7 +18,7 @@ You need the Herdr app first. Then:
    ~/code/herdr-task-manager/install.sh
    ```
 
-   It links the `jira-cards` mod and the `tasks` layout into `~/.config/herdr-app`. If you already had a file with the same name, the installer moves it to `~/.config/herdr-app/backup-<timestamp>/`. At the end, it lists any tools you are missing.
+   It links the `jira-cards` mod, the `tasks` layout and the `dracula` theme into `~/.config/herdr-app`. If you already had a file with the same name, the installer moves it to `~/.config/herdr-app/backup-<timestamp>/`. At the end, it lists any tools you are missing.
 
 3. Restart Herdr. Press Cmd+Alt+L and pick the `tasks` layout.
 

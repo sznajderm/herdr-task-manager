@@ -16,6 +16,8 @@ def expected_links(app):
         links[app / "mods" / path.name] = path
     for path in (ROOT / "layouts").glob("*.json"):
         links[app / "layouts" / path.name] = path
+    for path in (ROOT / "themes").glob("*.json"):
+        links[app / "themes" / path.name] = path
     return links
 
 
