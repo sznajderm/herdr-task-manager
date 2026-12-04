@@ -4,7 +4,7 @@
 // Each step is "done" (green), "fail" (red) or "todo" (grey), with a reason for the tooltip.
 // The signals:
 //   Planned (shaped)        the Jira label `shaped`, or a plan file .ai/plans/<KEY>*.md in a repo
-//   Implemented             a pull request, or a local branch named <KEY>... with commits
+//   Implementation started  a pull request, or a local branch named <KEY>... with commits
 //   PR created              a pull request whose branch or title names the key (red: all closed unmerged)
 //   PR approved             every PR approved or merged (red: changes requested on one)
 //   Deployed to staging     every PR has the `staging` label (/deploy-to-staging adds it)
@@ -15,7 +15,7 @@
 
 export const STEPS = [
   { id: "planned", label: "Planned (shaped)" },
-  { id: "implemented", label: "Implemented" },
+  { id: "implemented", label: "Implementation started" },
   { id: "pr", label: "PR created" },
   { id: "approved", label: "PR approved" },
   { id: "staging", label: "Deployed to staging" },

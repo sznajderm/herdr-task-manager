@@ -57,12 +57,12 @@ The Jira site comes from `acli jira auth status`.
 
 Jira cards shows one card per Jira ticket assigned to you now or before, updated in the last 30 days and not done. Tickets you reported and then handed on are left out. A sub-task's card sits inside its parent's card. The `tasks` layout keeps it on the right side of the window. In other layouts, open it as a popup from the palette (Cmd+Shift+P, "Jira cards").
 
-Each card has a row of bricks, one per step: planned (shaped), implemented, PR created, PR approved, deployed to staging, tested on staging by Claude, PR merged, and slideshow attached to Jira. Green is done, red is failed and grey is not yet. Hover a brick to see why. The chips above the cards filter by Jira status. You can pick more than one status. "Assigned to me" keeps only the tickets assigned to you now, which also show a green "Me" tag. All clears the filter.
+Each card has a row of bricks, one per step: planned (shaped), implementation started, PR created, PR approved, deployed to staging, tested on staging by Claude, PR merged, and slideshow attached to Jira. Green is done, red is failed and grey is not yet. Hover a brick to see why. The chips above the cards filter by Jira status. You can pick more than one status. "Assigned to me" keeps only the tickets assigned to you now, which also show a green "Me" tag. All clears the filter.
 
 | Step | Done when |
 | --- | --- |
 | Planned (shaped) | The ticket has the `shaped` label, or a repo has `.ai/plans/<KEY>*.md` |
-| Implemented | A PR exists, or a local branch `<KEY>...` has commits |
+| Implementation started | A PR exists, or a local branch `<KEY>...` has commits |
 | PR created | A PR names the key in its branch or title |
 | PR approved | Every PR is approved or merged |
 | Deployed to staging | Every PR has the `staging` label |
