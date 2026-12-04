@@ -68,7 +68,7 @@ check_js() {
 
 run_tests() {
   python3 -m unittest discover --start-directory tests 2>&1 &&
-    node --test mods/ 2>&1
+    node --test 'mods/**/*.test.mjs' 2>&1
 }
 
 failed=()
