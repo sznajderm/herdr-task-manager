@@ -79,7 +79,7 @@ export async function jiraSite() {
 // of another of your tickets (for its parent), and a ticket with attachments (for the
 // slideshow). Every other ticket comes from the search alone.
 async function tickets() {
-  const scope = `updated >= -${DAYS}d AND issuetype != Epic AND ${OPEN}`;
+  const scope = `updated >= -${DAYS}d AND ${OPEN}`;
   const [now, before] = await Promise.all([
     search(`assignee = currentUser() AND ${scope} ORDER BY updated DESC`),
     search(`assignee WAS currentUser() AND (assignee != currentUser() OR assignee IS EMPTY)
