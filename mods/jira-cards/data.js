@@ -163,6 +163,12 @@ async function localWork(keys) {
   return { plans, branches };
 }
 
+// Claude's usage limits as scripts/save-claude-usage.sh saved them, or null.
+export async function claudeUsage() {
+  const r = await exec("cat", [`${home()}/.cache/claude-usage.json`], { timeout: 5000 }).catch(() => null);
+  try { return r?.code === 0 ? JSON.parse(r.stdout) : null; } catch { return null; }
+}
+
 // Everything the cards need: { at, site, roots, errors }. roots are nested tickets, each
 // with its pr and local work. A source that fails adds to errors; Jira failing throws.
 export async function load() {

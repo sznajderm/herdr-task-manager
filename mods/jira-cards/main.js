@@ -19,18 +19,24 @@
 // Data: Jira through the Atlassian CLI (acli), pull requests through gh, plan files and
 // branches from the local repos (data.js). The last answer is kept in shared state, so the
 // popup opens at once and refreshes in the background.
+//
+// Above the header, a strip shows Claude's usage limits: the 5-hour and the weekly window,
+// with the time to reset (usage.js). It reads them every minute from the file that
+// scripts/save-claude-usage.sh writes from the Claude Code status line.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, exec, props, setShared, shared, theme, window } from "herdr";
 import * as kit from "./kit.js";
-import { load } from "./data.js";
+import { load, claudeUsage } from "./data.js";
 import { steps, byStatus } from "./stages.js";
+import { windows } from "./usage.js";
 
 const CACHE_KEY = "jira-cards.data";
 const JIRA_BLUE = "#579dff";
 const BRICK = { done: "#22c55e", fail: "#ef4444" }; // todo: grey from the theme
 const STATE_TEXT = { done: "done", fail: "failed", todo: "not yet" };
 const DOCKED_EVERY = 10 * 60_000;
+const USAGE_EVERY = 60_000;
 
 // The statuses kept in localStorage. Earlier versions kept a single status as plain text.
 function readPicked() {
@@ -55,6 +61,7 @@ export default class JiraCards extends View {
     this.mineOnly = localStorage.getItem("mine") === "1"; // only tickets assigned to you now
     this.loading = false;
     this.error = null;
+    this.usage = null; // Claude's usage limits, from claudeUsage()
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
     if (!this.docked) {
@@ -63,6 +70,8 @@ export default class JiraCards extends View {
     }
     if (checking()) return;
     this.refresh(cx);
+    this.readUsage(cx);
+    cx.timer.every(USAGE_EVERY, (cx) => { if (!this.docked || window()?.visible) this.readUsage(cx); });
     if (this.docked) cx.timer.every(DOCKED_EVERY, (cx) => { if (window()?.visible) this.refresh(cx); });
   }
 
@@ -81,6 +90,13 @@ export default class JiraCards extends View {
         this.error = String(e.message ?? e);
       }
       this.loading = false;
+      cx.notify();
+    });
+  }
+
+  readUsage(cx) {
+    cx.spawn(async (cx) => {
+      this.usage = await claudeUsage();
       cx.notify();
     });
   }
@@ -275,12 +291,36 @@ export default class JiraCards extends View {
       .tooltip("Refresh").on_click((_e, cx) => this.refresh(cx)).child("↻");
   }
 
+  // Green under 50%, yellow under 80%, red from 80%: as in the status line.
+  usageColor(pct) {
+    return pct >= 80 ? BRICK.fail : pct >= 50 ? "#eab308" : BRICK.done;
+  }
+
+  // "Claude  5h [bar] 44% resets in 2h 10m   Week [bar] 7% resets in 6d 4h".
+  usageBar(t) {
+    const list = windows(this.usage, Date.now() / 1000);
+    const saved = this.usage?.at ? `Saved ${ago(this.usage.at * 1000)}` : "";
+    const meter = (w) => h_flex().id(`usage-${w.id}`).flex_none().gap(6).items_center().tooltip(saved)
+      .child(div().text_size(11).font_medium().text_color(t.muted).child(w.label))
+      .child(div().flex_none().w(60).h(6).rounded(3).bg(kit.tint(t, "1a"))
+        .child(div().h_full().w(Math.round(60 * Math.min(w.pct, 100) / 100)).rounded(3).bg(this.usageColor(w.pct))))
+      .child(div().text_size(11).font_bold().text_color(this.usageColor(w.pct)).child(`${w.pct}%`))
+      .child(div().text_size(11).text_color(t.dim).child(w.resets));
+    return h_flex().flex_none().flex_wrap().gap_x(14).gap_y(4).items_center()
+      .px(this.docked ? 12 : 16).py(8)
+      .child(div().flex_none().text_size(11.5).font_bold().text_color(t.foreground).child("Claude"))
+      .children(list.length ? list.map(meter)
+        : [div().text_size(11).text_color(t.dim).child("No usage yet. See README: Claude usage.")]);
+  }
+
   render() {
     const t = kit.skin(theme(), "jira-cards");
     const count = (list) => list.reduce((n, x) => n + 1 + count(x.children), 0);
     const status = this.loading ? "Refreshing…" : this.data ? `Updated ${ago(this.data.at)}` : "";
     if (this.docked) {
       return kit.shell(t, "jira-cards").size_full()
+        .child(this.usageBar(t))
+        .child(kit.divider(t))
         .child(kit.headerBar(t, 44, h_flex().px(12).gap(8).items_center()
           .child(div().flex_none().text_size(13).font_bold().text_color(t.foreground).child("Jira cards"))
           .child(kit.countPill(t, count(this.data?.roots ?? [])))
@@ -292,6 +332,8 @@ export default class JiraCards extends View {
     }
     return kit.shell(t, "jira-cards").track_focus(this.handle).h(820) // the dialog height in mod.json
       .on_key_down((e, cx) => this.key(e, cx))
+      .child(this.usageBar(t))
+      .child(kit.divider(t))
       .child(kit.headerBar(t, 58, h_flex().px(16).gap(10).items_center()
         .child(kit.badgeIcon(t, "mods/workspace-chrome/layers.svg"))
         .child(div().flex_none().text_size(15).font_bold().text_color(t.foreground).child("Jira cards"))

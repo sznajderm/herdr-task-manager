@@ -36,6 +36,7 @@ To update later, run `git pull` and restart Herdr.
 | --- | --- | --- |
 | `acli` (Atlassian CLI), logged in | The tickets | No cards |
 | `gh` (GitHub CLI), logged in | The pull requests | No PR steps |
+| `jq`, in your Claude Code status line | The Claude usage limits | No usage strip |
 
 ## Settings
 
@@ -52,6 +53,18 @@ export JIRA_CARDS_REPOS="$HOME/Code/acme:$HOME/Projects"
 ```
 
 The Jira site comes from `acli jira auth status`.
+
+## Claude usage
+
+A strip above the cards shows your Claude usage limits: the 5-hour window and the weekly window, each with the percent used and the time to reset. Claude Code gives these numbers only to its status line, so the status line saves them to `~/.cache/claude-usage.json`. The panel reads that file every minute.
+
+To set it up, add this line to your status line script, after the line that reads the JSON from stdin:
+
+```sh
+echo "$input" | ~/code/herdr-task-manager/scripts/save-claude-usage.sh
+```
+
+The script needs `jq` and prints nothing. The numbers update each time a Claude Code session redraws its status line. Hover a meter to see when they were saved.
 
 ## What it shows
 
