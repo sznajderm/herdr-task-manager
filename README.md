@@ -87,6 +87,20 @@ Each card has a row of bricks, one per step: planned (shaped), implementation st
 
 The first load takes about a minute. After that it opens at once with the last answer and refreshes in the background.
 
+## Session agents
+
+The `tasks` layout uses `session-agents` for the Agents list on the left. It is a copy of Herdr's own `agents` mod with three features from SessionBar. They apply to Claude Code agents on this computer:
+
+- **Background status.** A yellow dot and a "Background" section show a session whose turn ended while a background shell or subagent still runs. Herdr shows these as working.
+- **Summary.** A second line under the agent says what the session is doing now, in one sentence. Claude Haiku writes it from the end of the transcript, at most once a minute per session.
+- **Name.** A name you gave the session with `/rename` replaces Herdr's label.
+
+Every 5 seconds the mod reads the session's process ID from `hc`, then reads `~/.claude/sessions/<pid>.json` and the end of the transcript. The summaries need the `claude` CLI on your `PATH`. Without it, the mod shows the last transcript line.
+
+> **Privacy:** The summaries send short transcript excerpts to Claude through your own `claude` login.
+
+The copy does not get Herdr's updates to its `agents` mod. `mods/session-agents/mod.json` records the version it came from. To take a newer version, run `herdr-app do mod.clone '{"name":"agents","as":"agents-new"}'` and merge the changes into `main.js` by hand.
+
 ## Change the mod
 
 The mod is in `mods/jira-cards/`. Herdr runs `main.js` and reads `mod.json`. Herdr writes `gpui-kit.d.ts` and `jsconfig.json` into the mod folder. Git ignores them.
