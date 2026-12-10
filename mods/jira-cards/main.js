@@ -217,15 +217,17 @@ export default class JiraCards extends View {
 
   card(t, tk, depth) {
     const pr = tk.pr;
+    // An epic has no delivery steps of its own: no bricks, no "No PR" and no step count.
+    const epic = tk.type === "Epic";
     const done = steps(tk, tk.prs ?? pr).filter((s) => s.state === "done").length;
     const links = h_flex().flex_wrap().gap_x(14).gap_y(4).items_center()
       .children(pr
         ? (tk.prs ?? [pr]).map((p) => this.link(t, `pr-${tk.key}-${p.repo}-${p.number}`, this.prLabel(p), p.url,
           p.state === "OPEN" ? kit.hue(t, 1) : t.dim))
-        : [div().text_size(11.5).text_color(t.dim).child("No PR")])
+        : epic ? [] : [div().text_size(11.5).text_color(t.dim).child("No PR")])
       .when(tk.mine === "before", (el) => el.child(kit.tag(t, "previously yours")))
-      .child(div().flex_1())
-      .child(div().text_size(11).text_color(t.dim).child(`${done}/8`));
+      .when(!epic, (el) => el.child(div().flex_1())
+        .child(div().text_size(11).text_color(t.dim).child(`${done}/8`)));
 
     return v_flex().id(`card-${tk.key}`).flex_none().gap(8).p(12).rounded(10)
       .border_1().border_color(kit.hairline(t))
@@ -245,8 +247,8 @@ export default class JiraCards extends View {
           .child(div().flex_none().text_size(11).text_color(t.dim).child(tk.type))
           .when(tk.mine === "now", (el) => el.child(this.mineTick(t, tk)))
           .child(this.statusTag(t, tk)))
-      .child(this.bricks(t, tk))
-      .child(links)
+      .when(!epic, (el) => el.child(this.bricks(t, tk)))
+      .when(!epic || Boolean(pr) || tk.mine === "before", (el) => el.child(links))
       .when(tk.children.length > 0, (el) => el.child(
         v_flex().gap(8).pl(12).border_l_2().border_color(kit.alpha(kit.hue(t), "55"))
           .children(tk.children.map((c) => this.card(t, c, depth + 1)))));
