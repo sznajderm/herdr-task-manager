@@ -21,8 +21,8 @@
 // popup opens at once and refreshes in the background.
 //
 // Above the header, a strip shows Claude's usage limits: the 5-hour and the weekly window,
-// with the time to reset (usage.js). It reads them every minute from the file that
-// scripts/save-claude-usage.sh writes from the Claude Code status line.
+// with the time to reset (usage.js), one line per Claude account. It reads them every
+// minute from the files that scripts/save-claude-usage.sh writes from the status line.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, exec, props, setShared, shared, theme, window } from "herdr";
@@ -61,7 +61,7 @@ export default class JiraCards extends View {
     this.mineOnly = localStorage.getItem("mine") === "1"; // only tickets assigned to you now
     this.loading = false;
     this.error = null;
-    this.usage = null; // Claude's usage limits, from claudeUsage()
+    this.usage = []; // Claude's usage limits per account, from claudeUsage()
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
     if (!this.docked) {
@@ -298,19 +298,27 @@ export default class JiraCards extends View {
     return pct >= 80 ? BRICK.fail : pct >= 50 ? "#eab308" : BRICK.done;
   }
 
-  // "Claude  5h [bar] 44% resets in 2h 10m   Week [bar] 7% resets in 6d 4h".
+  // "Claude  5h [bar] 44% resets in 2h 10m   Week [bar] 7% resets in 6d 4h", one line
+  // per account: "Claude" for the default account, "Claude personal" for the others.
   usageBar(t) {
-    const list = windows(this.usage, Date.now() / 1000);
-    const saved = this.usage?.at ? `Saved ${ago(this.usage.at * 1000)}` : "";
-    const meter = (w) => h_flex().id(`usage-${w.id}`).flex_none().gap(6).items_center().tooltip(saved)
+    const accounts = this.usage.length ? this.usage : [{ account: "", saved: null }];
+    return v_flex().flex_none().gap(4).py(8)
+      .children(accounts.map(({ account, saved }) => this.usageLine(t, account, saved)));
+  }
+
+  usageLine(t, account, usage) {
+    const list = windows(usage, Date.now() / 1000);
+    const saved = usage?.at ? `Saved ${ago(usage.at * 1000)}` : "";
+    const meter = (w) => h_flex().id(`usage-${account}-${w.id}`).flex_none().gap(6).items_center().tooltip(saved)
       .child(div().text_size(11).font_medium().text_color(t.muted).child(w.label))
       .child(div().flex_none().w(60).h(6).rounded(3).bg(kit.tint(t, "1a"))
         .child(div().h_full().w(Math.round(60 * Math.min(w.pct, 100) / 100)).rounded(3).bg(this.usageColor(w.pct))))
       .child(div().text_size(11).font_bold().text_color(this.usageColor(w.pct)).child(`${w.pct}%`))
       .child(div().text_size(11).text_color(t.dim).child(w.resets));
     return h_flex().flex_none().flex_wrap().gap_x(14).gap_y(4).items_center()
-      .px(this.docked ? 12 : 16).py(8)
-      .child(div().flex_none().text_size(11.5).font_bold().text_color(t.foreground).child("Claude"))
+      .px(this.docked ? 12 : 16)
+      .child(div().flex_none().text_size(11.5).font_bold().text_color(t.foreground)
+        .child(account ? `Claude ${account}` : "Claude"))
       .children(list.length ? list.map(meter)
         : [div().text_size(11).text_color(t.dim).child("No usage yet. See README: Claude usage.")]);
   }

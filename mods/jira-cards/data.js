@@ -8,6 +8,7 @@
 //                      "~/Code/acme:~/Projects". Unset, it reads no local repos.
 import { exec, home } from "herdr";
 import { prsFor, nest } from "./stages.js";
+import { accountOf } from "./usage.js";
 
 // Tickets assigned to you now, or before, updated in this many days, and not done.
 const DAYS = 30;
@@ -163,10 +164,18 @@ async function localWork(keys) {
   return { plans, branches };
 }
 
-// Claude's usage limits as scripts/save-claude-usage.sh saved them, or null.
+// Claude's usage limits as scripts/save-claude-usage.sh saved them: [{ account, saved }],
+// one per account, the default account ("") first, then by name.
 export async function claudeUsage() {
-  const r = await exec("cat", [`${home()}/.cache/claude-usage.json`], { timeout: 5000 }).catch(() => null);
-  try { return r?.code === 0 ? JSON.parse(r.stdout) : null; } catch { return null; }
+  const dir = `${home()}/.cache`;
+  const files = ((await sh("ls", ["-1", dir])) ?? "").split("\n")
+    .map((file) => ({ file, account: accountOf(file) }))
+    .filter((f) => f.account !== null)
+    .sort((a, b) => a.account.localeCompare(b.account));
+  const list = await Promise.all(files.map(async ({ file, account }) => {
+    try { return { account, saved: JSON.parse(await sh("cat", [`${dir}/${file}`])) }; } catch { return null; }
+  }));
+  return list.filter(Boolean);
 }
 
 // Everything the cards need: { at, site, roots, errors }. roots are nested tickets, each

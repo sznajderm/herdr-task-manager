@@ -6,8 +6,15 @@
 #
 # It writes ~/.cache/claude-usage.json and prints nothing. Input without rate_limits
 # changes nothing. It needs jq.
+#
+# Each account has its own file. An account that runs with CLAUDE_CONFIG_DIR set, for
+# example ~/.claude-personal, writes ~/.cache/claude-usage-personal.json.
 set -u
-out="$HOME/.cache/claude-usage.json"
+account=$(basename "${CLAUDE_CONFIG_DIR:-.claude}")
+account=${account#.}
+account=${account#claude}
+account=${account#[-_.]}
+out="$HOME/.cache/claude-usage${account:+-$account}.json"
 mkdir -p "$(dirname "$out")" || exit 0
 tmp=$(mktemp "$out.XXXXXX") || exit 0
 # Write a whole file, then move it: the panel never reads half a file.
