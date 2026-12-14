@@ -2,6 +2,13 @@
 // window. scripts/save-claude-usage.sh saves them from the Claude Code status line.
 // Times are in seconds since 1970, as Claude Code gives them.
 
+// The account a saved file belongs to: "" for claude-usage.json, "personal" for
+// claude-usage-personal.json, null for any other file.
+export function accountOf(file) {
+  const m = /^claude-usage(?:-(.+))?\.json$/.exec(file);
+  return m ? m[1] ?? "" : null;
+}
+
 // "2h 10m", or "3d 4h" when a day or more is left.
 export function left(resetsAt, now) {
   const s = Math.max(0, resetsAt - now);

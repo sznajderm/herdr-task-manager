@@ -1,7 +1,7 @@
 // Run: node --test mods/jira-cards/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { left, windows } from "./usage.js";
+import { accountOf, left, windows } from "./usage.js";
 
 const NOW = 1_800_000_000;
 
@@ -31,4 +31,11 @@ test("a window that reset after the save shows 0%", () => {
 test("no file, or a window without numbers, gives nothing", () => {
   assert.deepEqual(windows(null, NOW), []);
   assert.deepEqual(windows({ five_hour: {}, seven_day: null }, NOW), []);
+});
+
+test("accountOf names the account of a saved file", () => {
+  assert.equal(accountOf("claude-usage.json"), "");
+  assert.equal(accountOf("claude-usage-personal.json"), "personal");
+  assert.equal(accountOf("claude-usage.json.AbC123"), null); // the script's temp file
+  assert.equal(accountOf("other.json"), null);
 });

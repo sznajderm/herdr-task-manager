@@ -58,6 +58,8 @@ The Jira site comes from `acli jira auth status`.
 
 A strip above the cards shows your Claude usage limits: the 5-hour window and the weekly window, each with the percent used and the time to reset. Claude Code gives these numbers only to its status line, so the status line saves them to `~/.cache/claude-usage.json`. The panel reads that file every minute.
 
+If you use more than one Claude account, the strip shows one line per account. The script finds the account from `CLAUDE_CONFIG_DIR`. For example, an account that runs with `CLAUDE_CONFIG_DIR=~/.claude-personal` saves to `~/.cache/claude-usage-personal.json` and shows as "Claude personal". Use the same status line script in each account.
+
 To set it up, add this line to your status line script, after the line that reads the JSON from stdin:
 
 ```sh
