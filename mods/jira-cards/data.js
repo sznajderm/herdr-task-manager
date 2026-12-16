@@ -8,7 +8,7 @@
 //                      "~/Code/acme:~/Projects". Unset, it reads no local repos.
 import { exec, home } from "herdr";
 import { prsFor, nest } from "./stages.js";
-import { accountOf } from "./usage.js";
+import { accountLabel, accountOf } from "./usage.js";
 
 // Tickets assigned to you now, or before, updated in this many days, and not done.
 const DAYS = 30;
@@ -164,8 +164,8 @@ async function localWork(keys) {
   return { plans, branches };
 }
 
-// Claude's usage limits as scripts/save-claude-usage.sh saved them: [{ account, saved }],
-// one per account, the default account ("") first, then by name.
+// Claude's usage limits as scripts/save-claude-usage.sh saved them: [{ account, label, saved }],
+// one per account, by file name. Files without a label (accountLabel) are left out.
 export async function claudeUsage() {
   const dir = `${home()}/.cache`;
   const files = ((await sh("ls", ["-1", dir])) ?? "").split("\n")
@@ -173,7 +173,11 @@ export async function claudeUsage() {
     .filter((f) => f.account !== null)
     .sort((a, b) => a.account.localeCompare(b.account));
   const list = await Promise.all(files.map(async ({ file, account }) => {
-    try { return { account, saved: JSON.parse(await sh("cat", [`${dir}/${file}`])) }; } catch { return null; }
+    try {
+      const saved = JSON.parse(await sh("cat", [`${dir}/${file}`]));
+      const label = accountLabel(saved);
+      return label ? { account, label, saved } : null;
+    } catch { return null; }
   }));
   return list.filter(Boolean);
 }

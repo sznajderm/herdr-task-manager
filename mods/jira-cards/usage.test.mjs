@@ -1,7 +1,7 @@
 // Run: node --test mods/jira-cards/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountOf, left, windows } from "./usage.js";
+import { accountLabel, accountOf, left, windows } from "./usage.js";
 
 const NOW = 1_800_000_000;
 
@@ -36,6 +36,14 @@ test("no file, or a window without numbers, gives nothing", () => {
 test("accountOf names the account of a saved file", () => {
   assert.equal(accountOf("claude-usage.json"), "");
   assert.equal(accountOf("claude-usage-personal.json"), "personal");
+  assert.equal(accountOf("claude-usage-you@example.com.json"), "you@example.com");
   assert.equal(accountOf("claude-usage.json.AbC123"), null); // the script's temp file
   assert.equal(accountOf("other.json"), null);
+});
+
+test("accountLabel shows the email, and skips files saved without one", () => {
+  assert.equal(accountLabel({ email: "you@example.com" }), "you@example.com");
+  assert.equal(accountLabel({ email: null }), "Claude");
+  assert.equal(accountLabel({ at: NOW }), null); // saved before the script saved emails
+  assert.equal(accountLabel(null), null);
 });

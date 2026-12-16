@@ -2,11 +2,19 @@
 // window. scripts/save-claude-usage.sh saves them from the Claude Code status line.
 // Times are in seconds since 1970, as Claude Code gives them.
 
-// The account a saved file belongs to: "" for claude-usage.json, "personal" for
-// claude-usage-personal.json, null for any other file.
+// The account a saved file belongs to: "" for claude-usage.json, "you@example.com" for
+// claude-usage-you@example.com.json, null for any other file.
 export function accountOf(file) {
   const m = /^claude-usage(?:-(.+))?\.json$/.exec(file);
   return m ? m[1] ?? "" : null;
+}
+
+// The name the strip shows for an account: its email, or "Claude" when the save had
+// none. null for a file from before the script saved emails: the panel skips it, because
+// two such files can belong to one account.
+export function accountLabel(saved) {
+  if (!saved || !("email" in saved)) return null;
+  return saved.email || "Claude";
 }
 
 // "2h 10m", or "3d 4h" when a day or more is left.
