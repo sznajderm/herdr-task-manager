@@ -303,15 +303,15 @@ export default class JiraCards extends View {
     return pct >= 80 ? BRICK.fail : pct >= 50 ? "#eab308" : BRICK.done;
   }
 
-  // "Claude  5h [bar] 44% resets in 2h 10m   Week [bar] 7% resets in 6d 4h", one line
-  // per account: "Claude" for the default account, "Claude personal" for the others.
+  // "you@example.com  5h [bar] 44% resets in 2h 10m   Week [bar] 7% resets in 6d 4h",
+  // one line per account, named by its email.
   usageBar(t) {
-    const accounts = this.usage.length ? this.usage : [{ account: "", saved: null }];
+    const accounts = this.usage.length ? this.usage : [{ account: "", label: "Claude", saved: null }];
     return v_flex().flex_none().gap(4).py(8)
-      .children(accounts.map(({ account, saved }) => this.usageLine(t, account, saved)));
+      .children(accounts.map(({ account, label, saved }) => this.usageLine(t, account, label, saved)));
   }
 
-  usageLine(t, account, usage) {
+  usageLine(t, account, label, usage) {
     const list = windows(usage, Date.now() / 1000);
     const saved = usage?.at ? `Saved ${ago(usage.at * 1000)}` : "";
     const meter = (w) => h_flex().id(`usage-${account}-${w.id}`).flex_none().gap(6).items_center().tooltip(saved)
@@ -323,7 +323,7 @@ export default class JiraCards extends View {
     return h_flex().flex_none().flex_wrap().gap_x(14).gap_y(4).items_center()
       .px(this.docked ? 12 : 16)
       .child(div().flex_none().text_size(11.5).font_bold().text_color(t.foreground)
-        .child(account ? `Claude ${account}` : "Claude"))
+        .child(label))
       .children(list.length ? list.map(meter)
         : [div().text_size(11).text_color(t.dim).child("No usage yet. See README: Claude usage.")]);
   }
