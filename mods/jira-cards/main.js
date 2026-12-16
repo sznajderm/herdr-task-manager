@@ -30,6 +30,7 @@ import * as kit from "./kit.js";
 import { load, claudeUsage } from "./data.js";
 import { steps, byStatus } from "./stages.js";
 import { windows } from "./usage.js";
+import { withTimeout } from "./timeout.js";
 
 const CACHE_KEY = "jira-cards.data";
 const JIRA_BLUE = "#579dff";
@@ -37,6 +38,8 @@ const BRICK = { done: "#22c55e", fail: "#ef4444" }; // todo: grey from the theme
 const STATE_TEXT = { done: "done", fail: "failed", todo: "not yet" };
 const DOCKED_EVERY = 10 * 60_000;
 const USAGE_EVERY = 60_000;
+// A refresh that has not ended by then fails, so a lost answer cannot block every later one.
+const REFRESH_LIMIT = 5 * 60_000;
 
 // The statuses kept in localStorage. Earlier versions kept a single status as plain text.
 function readPicked() {
@@ -79,13 +82,15 @@ export default class JiraCards extends View {
   get data() { return shared(CACHE_KEY) ?? null; }
 
   refresh(cx) {
-    if (this.loading) return;
+    // A refresh older than the limit was lost (its task too, not only its answer): start again.
+    if (this.loading && Date.now() - this.loadingSince < REFRESH_LIMIT) return;
     this.loading = true;
+    this.loadingSince = Date.now();
     this.error = null;
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        setShared(CACHE_KEY, await load());
+        setShared(CACHE_KEY, await withTimeout(load(), REFRESH_LIMIT, (ms, fn) => cx.timer.after(ms, fn)));
       } catch (e) {
         this.error = String(e.message ?? e);
       }
