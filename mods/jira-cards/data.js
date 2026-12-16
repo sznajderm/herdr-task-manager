@@ -1,5 +1,5 @@
 // Reads what the cards show: tickets from Jira (acli), pull requests from GitHub (gh), and
-// plan files and branches from the local repos.
+// plan files from the local repos.
 //
 // Two environment variables set where to look. Both are optional:
 //   JIRA_CARDS_GH_ORG  the GitHub org (or user) to read your pull requests from.
@@ -23,7 +23,7 @@ async function env(name) {
   return r?.code === 0 ? r.stdout.trim() : "";
 }
 
-// Ticket keys at the start of a branch or a plan file: abc-123, WWW-9202-cms-app.
+// Ticket keys at the start of a plan file: abc-123, WWW-9202-cms-app.
 const KEY_PREFIX = /^([a-z][a-z0-9]*-\d+)(?=[-_/.]|$)/i;
 const keyOf = (name) => name.match(KEY_PREFIX)?.[1].toUpperCase() ?? null;
 
@@ -133,10 +133,10 @@ async function sh(cmd, args, cwd) {
   } catch { return null; }
 }
 
-// Plan files and branches in the repos inside the JIRA_CARDS_REPOS folders, by ticket key:
-// { plans: Map<key, path>, branches: Map<key, { name, ahead }> }.
+// Plan files in the repos inside the JIRA_CARDS_REPOS folders, by ticket key:
+// { plans: Map<key, path> }.
 async function localWork(keys) {
-  const plans = new Map(), branches = new Map();
+  const plans = new Map();
   const roots = (await env("JIRA_CARDS_REPOS")).split(":").filter(Boolean)
     .map((r) => r.replace(/^~(?=\/|$)/, home()));
   const repos = [];
@@ -150,18 +150,8 @@ async function localWork(keys) {
       const k = keyOf(file);
       if (k && keys.has(k) && !plans.has(k)) plans.set(k, `${name}/.ai/plans/${file}`);
     }
-    const refs = await sh("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads"], dir);
-    if (!refs) return;
-    const base = (await sh("git", ["rev-parse", "--verify", "-q", "origin/main"], dir)) ? "origin/main" : "main";
-    for (const branch of refs.split("\n")) {
-      const k = keyOf(branch);
-      if (!k || !keys.has(k)) continue;
-      const ahead = Number((await sh("git", ["rev-list", "--count", `${base}..${branch}`], dir)) ?? 0);
-      const seen = branches.get(k);
-      if (!seen || ahead > seen.ahead) branches.set(k, { name: `${name}:${branch}`, ahead });
-    }
   });
-  return { plans, branches };
+  return { plans };
 }
 
 // Claude's usage limits as scripts/save-claude-usage.sh saved them: [{ account, label, saved }],
@@ -192,7 +182,7 @@ export async function load() {
     jiraSite(),
   ]);
   const local = await localWork(new Set(list.map((t) => t.key)))
-    .catch((e) => { errors.push(`Local repos: ${e.message ?? e}`); return { plans: new Map(), branches: new Map() }; });
+    .catch((e) => { errors.push(`Local repos: ${e.message ?? e}`); return { plans: new Map() }; });
 
   const byKey = new Map(list.map((t) => [t.key, t]));
   const own = new Map(list.map((t) => [t.key, prsFor(prs, t.key)]));
@@ -201,7 +191,7 @@ export async function load() {
     // pr is the first one, open first; the card links every one and the steps read them all.
     let all = own.get(t.key);
     if (!all.length && t.parent && byKey.has(t.parent)) all = own.get(t.parent).map((p) => ({ ...p, viaParent: true }));
-    return { ...t, pr: all[0] ?? null, prs: all, plan: local.plans.get(t.key) ?? null, branch: local.branches.get(t.key) ?? null };
+    return { ...t, pr: all[0] ?? null, prs: all, plan: local.plans.get(t.key) ?? null };
   });
 
   // Open work first, then not started, then done; Jira's order (newest update) inside each.

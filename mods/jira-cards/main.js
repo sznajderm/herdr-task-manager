@@ -16,8 +16,8 @@
 // also shows the Jira status and a link to every pull request that names the ticket. The
 // ticket key links to Jira. A PR brick is green only when it is done for every PR.
 //
-// Data: Jira through the Atlassian CLI (acli), pull requests through gh, plan files and
-// branches from the local repos (data.js). The last answer is kept in shared state, so the
+// Data: Jira through the Atlassian CLI (acli), pull requests through gh, plan files
+// from the local repos (data.js). The last answer is kept in shared state, so the
 // popup opens at once and refreshes in the background.
 //
 // Above the header, a strip shows Claude's usage limits: the 5-hour and the weekly window,
