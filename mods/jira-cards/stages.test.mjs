@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { steps, pickPr, prsFor, namesKey, nest, slideshowOf, byStatus } from "./stages.js";
 
 const state = (list) => Object.fromEntries(list.map((s) => [s.id, s.state]));
-const ticket = (more = {}) => ({ key: "ABC-12", labels: [], attachments: [], plan: null, branch: null, ...more });
+const ticket = (more = {}) => ({ key: "ABC-12", labels: [], attachments: [], plan: null, ...more });
 
 test("namesKey matches whole keys only", () => {
   assert.ok(namesKey("abc-12-fix-login", "ABC-12"));
@@ -13,25 +13,30 @@ test("namesKey matches whole keys only", () => {
   assert.ok(!namesKey("XABC-12", "ABC-12"));
 });
 
-test("the steps go in delivery order: staging and testing before the merge", () => {
+test("the steps go in delivery order: deploy, testing and slideshow before the merge", () => {
   assert.deepEqual(steps(ticket(), null).map((s) => s.id),
-    ["planned", "implemented", "pr", "approved", "staging", "tested", "merged", "slideshow"]);
+    ["planned", "pr", "approved", "deployed", "tested", "slideshow", "merged"]);
 });
 
 test("a new ticket is all grey", () => {
-  assert.deepEqual(Object.values(state(steps(ticket(), null))), Array(8).fill("todo"));
+  assert.deepEqual(Object.values(state(steps(ticket(), null))), Array(7).fill("todo"));
 });
 
-test("shaped label, plan file and branch commits", () => {
+test("shaped label or plan file", () => {
   assert.equal(state(steps(ticket({ labels: ["shaped"] }), null)).planned, "done");
   assert.equal(state(steps(ticket({ plan: "my-app/.ai/plans/ABC-12.md" }), null)).planned, "done");
-  assert.equal(state(steps(ticket({ branch: { name: "ABC-12-x", ahead: 0 } }), null)).implemented, "todo");
-  assert.equal(state(steps(ticket({ branch: { name: "ABC-12-x", ahead: 2 } }), null)).implemented, "done");
+});
+
+test("the dev or the staging label marks the PR deployed", () => {
+  const pr = (labels) => ({ number: 1, state: "OPEN", labels });
+  assert.equal(state(steps(ticket(), pr(["dev"]))).deployed, "done");
+  assert.equal(state(steps(ticket(), pr(["staging"]))).deployed, "done");
+  assert.equal(state(steps(ticket(), pr(["tested-automatically"]))).deployed, "todo");
+  assert.equal(state(steps(ticket(), [pr(["dev"]), { ...pr(["staging"]), number: 2 }])).deployed, "done");
 });
 
 test("open PR with changes requested is red on approval", () => {
   const s = state(steps(ticket(), { number: 1, state: "OPEN", reviewDecision: "CHANGES_REQUESTED", labels: [] }));
-  assert.equal(s.implemented, "done");
   assert.equal(s.pr, "done");
   assert.equal(s.approved, "fail");
   assert.equal(s.merged, "todo");
@@ -40,7 +45,7 @@ test("open PR with changes requested is red on approval", () => {
 test("merged, staged, tested and slideshow", () => {
   const s = state(steps(ticket({ attachments: ["abc-12-slideshow.gif"] }),
     { number: 1, state: "MERGED", reviewDecision: "APPROVED", labels: ["staging", "tested-automatically"] }));
-  assert.deepEqual([s.pr, s.approved, s.merged, s.staging, s.tested, s.slideshow], Array(6).fill("done"));
+  assert.deepEqual([s.pr, s.approved, s.merged, s.deployed, s.tested, s.slideshow], Array(6).fill("done"));
 });
 
 test("PR steps are done only when every PR is; a closed PR is left out", () => {
@@ -48,7 +53,7 @@ test("PR steps are done only when every PR is; a closed PR is left out", () => {
   const open = { number: 2, state: "OPEN", reviewDecision: "APPROVED", labels: ["staging"] };
   const closed = { number: 3, state: "CLOSED", labels: [] };
   const s = state(steps(ticket(), [open, merged, closed]));
-  assert.deepEqual([s.pr, s.approved, s.staging, s.tested, s.merged], ["done", "done", "done", "todo", "todo"]);
+  assert.deepEqual([s.pr, s.approved, s.deployed, s.tested, s.merged], ["done", "done", "done", "todo", "todo"]);
   assert.equal(state(steps(ticket(), [merged, closed])).merged, "done");
   assert.equal(state(steps(ticket(), [merged, { ...open, reviewDecision: "CHANGES_REQUESTED" }])).approved, "fail");
   assert.equal(state(steps(ticket(), [closed, { ...closed, number: 4 }])).merged, "fail");
@@ -58,7 +63,6 @@ test("closed unmerged PR is red", () => {
   const s = state(steps(ticket(), { number: 1, state: "CLOSED", labels: [] }));
   assert.equal(s.pr, "fail");
   assert.equal(s.merged, "fail");
-  assert.equal(s.implemented, "todo");
 });
 
 test("pickPr prefers open, then merged, then newest", () => {

@@ -4,28 +4,26 @@
 // Each step is "done" (green), "fail" (red) or "todo" (grey), with a reason for the tooltip.
 // The signals:
 //   Planned (shaped)        the Jira label `shaped`, or a plan file .ai/plans/<KEY>*.md in a repo
-//   Implementation started  a pull request, or a local branch named <KEY>... with commits
 //   PR created              a pull request whose branch or title names the key (red: all closed unmerged)
 //   PR approved             every PR approved or merged (red: changes requested on one)
-//   Deployed to staging     every PR has the `staging` label (/deploy-to-staging adds it)
+//   Deployed                every PR has the `dev` or the `staging` label (/deploy-to-staging adds it)
 //   Tested on staging       every PR has the `tested-automatically` label
+//   Slideshow attached      a Jira attachment with "slideshow" in its name
 //   PR merged               every PR is merged (red: all closed unmerged)
 // "Every PR" leaves out PRs closed unmerged, unless all of them were.
-//   Slideshow attached      a Jira attachment with "slideshow" in its name
 
 export const STEPS = [
   { id: "planned", label: "Planned (shaped)" },
-  { id: "implemented", label: "Implementation started" },
   { id: "pr", label: "PR created" },
   { id: "approved", label: "PR approved" },
-  { id: "staging", label: "Deployed to staging" },
+  { id: "deployed", label: "Deployed to dev or staging" },
   { id: "tested", label: "Tested on staging by Claude" },
-  { id: "merged", label: "PR merged" },
   { id: "slideshow", label: "Slideshow attached to Jira" },
+  { id: "merged", label: "PR merged" },
 ];
 
 export const SHAPED_LABEL = "shaped";
-export const STAGING_LABEL = "staging";
+export const DEPLOY_LABELS = ["dev", "staging"];
 export const TESTED_LABEL = "tested-automatically";
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -55,7 +53,7 @@ export function slideshowOf(attachments) {
   return attachments.find((name) => /slideshow/i.test(name)) ?? null;
 }
 
-// ticket: { key, labels, attachments, plan, branch: { name, ahead } | null }
+// ticket: { key, labels, attachments, plan }
 // prs: every PR of the ticket, or one PR, or null. A PR:
 //   { number, state, isDraft, reviewDecision, labels, viaParent }
 // The PR steps read every PR that was not closed unmerged: a step is done only when it is
@@ -82,10 +80,6 @@ export function steps(ticket, prs) {
     : ticket.plan ? ["done", `Plan file ${ticket.plan}`]
     : ["todo", `No "${SHAPED_LABEL}" label and no .ai/plans/${ticket.key}*.md`];
 
-  out.implemented = live.length ? ["done", `${names(live)} ${live.length === 1 ? "exists" : "exist"}`]
-    : ticket.branch?.ahead > 0 ? ["done", `Branch ${ticket.branch.name}: ${ticket.branch.ahead} commit${ticket.branch.ahead === 1 ? "" : "s"}`]
-    : ["todo", ticket.branch ? `Branch ${ticket.branch.name} has no commits yet` : "No branch or PR names this ticket"];
-
   out.pr = allClosed ? ["fail", closedWhy]
     : !live.length ? ["todo", "No PR names this ticket in its branch or title"]
     : ["done", live.map((p) => `${name(p)}${p.isDraft ? " (draft)" : ""}`).join(", ")];
@@ -94,8 +88,9 @@ export function steps(ticket, prs) {
   out.approved = changes.length ? ["fail", `${names(changes)}: changes requested`]
     : every((p) => p.reviewDecision === "APPROVED" || p.state === "MERGED", "approved or merged", "waiting for review");
 
-  out.staging = every((p) => (p.labels ?? []).includes(STAGING_LABEL),
-    `labelled "${STAGING_LABEL}"`, `without the "${STAGING_LABEL}" label`);
+  const either = DEPLOY_LABELS.map((l) => `"${l}"`).join(" or ");
+  out.deployed = every((p) => DEPLOY_LABELS.some((l) => (p.labels ?? []).includes(l)),
+    `labelled ${either}`, `without the ${either} label`);
 
   out.tested = every((p) => (p.labels ?? []).includes(TESTED_LABEL),
     `labelled "${TESTED_LABEL}"`, `without the "${TESTED_LABEL}" label`);
