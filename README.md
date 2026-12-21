@@ -86,6 +86,8 @@ Each card has a row of bricks, one per step: planned (shaped), PR created, PR ap
 
 "Every PR" leaves out PRs closed without merging. The card links every PR, and the ticket key links to Jira.
 
+Each card can hold a note of your own. Click "+ note" under the card and type. Click outside the note to close it. Click the note to edit it again. Notes stay on this Mac, in the mod's local storage. They are not sent to Jira.
+
 The first load takes about a minute. After that it opens at once with the last answer and refreshes in the background.
 
 ## Session agents

@@ -23,8 +23,11 @@
 // Above the header, a strip shows Claude's usage limits: the 5-hour and the weekly window,
 // with the time to reset (usage.js), one line per Claude account. It reads them every
 // minute from the files that scripts/save-claude-usage.sh writes from the status line.
+//
+// Each card can hold a note of your own, kept in localStorage by ticket key and never sent
+// to Jira. Click "+ note" (or the note) to edit it. Click outside the note to close it.
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle, TextareaState, Textarea } from "gpui-base";
 import { checking, closeOverlay, exec, props, setShared, shared, theme, window } from "herdr";
 import * as kit from "./kit.js";
 import { load, claudeUsage } from "./data.js";
@@ -65,6 +68,8 @@ export default class JiraCards extends View {
     this.loading = false;
     this.error = null;
     this.usage = []; // Claude's usage limits per account, from claudeUsage()
+    this.notes = new Map(); // ticket key -> its TextareaState, made the first time the note opens
+    this.editing = null; // the ticket key whose note is open
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
     if (!this.docked) {
@@ -120,6 +125,7 @@ export default class JiraCards extends View {
     const k = (e.key ?? "").toLowerCase();
     const mods = e.modifiers ?? {};
     if (mods.platform || mods.control || mods.alt) return;
+    if (this.editing) return; // the keys go to the note
     if (k === "r") { this.refresh(cx); cx.stop_propagation(); }
   }
 
@@ -220,6 +226,47 @@ export default class JiraCards extends View {
       .tooltip(url ?? label).on_click(() => this.open(url)).child(label);
   }
 
+  // Opens the ticket's note. Its text state is made once and kept, so it must not be made in render.
+  editNote(key, cx) {
+    let state = this.notes.get(key);
+    if (!state) {
+      state = TextareaState.new({ value: localStorage.getItem(`note:${key}`) ?? "", placeholder: "Your note" });
+      state.set_auto_grow(2, 8);
+      state.on("change", () => {
+        const text = state.value();
+        if (text.trim()) localStorage.setItem(`note:${key}`, text);
+        else localStorage.removeItem(`note:${key}`);
+      });
+      state.on("blur", (_e, cx) => { if (this.editing === key) this.editing = null; cx.notify(); });
+      this.notes.set(key, state);
+    } else {
+      // The other view (popup or docked panel) may have changed the note since.
+      state.set_value(localStorage.getItem(`note:${key}`) ?? "");
+    }
+    this.editing = key;
+    state.focus();
+    cx.notify();
+  }
+
+  // The open note, the saved note, or a "+ note" link.
+  note(t, tk) {
+    if (this.editing === tk.key) {
+      return Textarea.new(this.notes.get(tk.key)).w_full().p(8).rounded(6)
+        .border_1().border_color(kit.alpha(JIRA_BLUE, "aa")).bg(t.background)
+        .text_color(t.foreground).text_size(12);
+    }
+    const text = localStorage.getItem(`note:${tk.key}`);
+    if (!text) {
+      return div().id(`note-add-${tk.key}`).flex_none().cursor_pointer().text_size(11).text_color(t.dim)
+        .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => this.editNote(tk.key, cx)).child("+ note");
+    }
+    return v_flex().id(`note-${tk.key}`).w_full().px(8).py(6).rounded(6).cursor_pointer()
+      .bg(kit.tint(t, "07")).border_l_2().border_color(kit.alpha("#eab308", "aa"))
+      .hover((s) => s.bg(kit.rowHover(t))).tooltip("Click to edit")
+      .on_click((_e, cx) => this.editNote(tk.key, cx))
+      .children(text.split("\n").map((line) => div().text_size(12).text_color(t.muted).child(line || " ")));
+  }
+
   card(t, tk, depth) {
     const pr = tk.pr;
     // An epic has no delivery steps of its own: no bricks, no "No PR" and no step count.
@@ -254,6 +301,7 @@ export default class JiraCards extends View {
           .child(this.statusTag(t, tk)))
       .when(!epic, (el) => el.child(this.bricks(t, tk)))
       .when(!epic || Boolean(pr) || tk.mine === "before", (el) => el.child(links))
+      .child(this.note(t, tk))
       .when(tk.children.length > 0, (el) => el.child(
         v_flex().gap(8).pl(12).border_l_2().border_color(kit.alpha(kit.hue(t), "55"))
           .children(tk.children.map((c) => this.card(t, c, depth + 1)))));
